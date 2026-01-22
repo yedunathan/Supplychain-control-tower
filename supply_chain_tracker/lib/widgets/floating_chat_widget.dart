@@ -47,6 +47,7 @@ class _FloatingChatWidgetState extends State<FloatingChatWidget>
 
   // Animation state
   bool _isExpanded = false;
+  bool _isMaximized = false;
   late AnimationController _animationController;
   late Animation<double> _scaleAnimation;
   late Animation<double> _fadeAnimation;
@@ -119,6 +120,9 @@ class _FloatingChatWidgetState extends State<FloatingChatWidget>
   void _toggleChat() {
     setState(() {
       _isExpanded = !_isExpanded;
+      if (!_isExpanded) {
+        _isMaximized = false; // Reset maximize when closing
+      }
     });
 
     if (_isExpanded) {
@@ -126,6 +130,12 @@ class _FloatingChatWidgetState extends State<FloatingChatWidget>
     } else {
       _animationController.reverse();
     }
+  }
+
+  void _toggleMaximize() {
+    setState(() {
+      _isMaximized = !_isMaximized;
+    });
   }
 
   /// Get the API endpoint URL based on context
@@ -381,22 +391,37 @@ class _FloatingChatWidgetState extends State<FloatingChatWidget>
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final screenSize = MediaQuery.of(context).size;
+
+    // Calculate chat dimensions based on maximize state
+    final double chatWidth = _isMaximized
+        ? screenSize.width * 0.5  // 50% of screen width when maximized
+        : 400;
+    final double chatHeight = _isMaximized
+        ? screenSize.height * 0.85  // 85% of screen height when maximized
+        : 520;
+    final double bottomOffset = _isMaximized ? 16 : 80;
+    final double rightOffset = 16;
 
     return Stack(
       children: [
         // Expanded chat window
         if (_isExpanded)
-          Positioned(
-            right: 16,
-            bottom: 80,
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOutCubic,
+            right: rightOffset,
+            bottom: bottomOffset,
             child: ScaleTransition(
               scale: _scaleAnimation,
               alignment: Alignment.bottomRight,
               child: FadeTransition(
                 opacity: _fadeAnimation,
-                child: Container(
-                  width: 400,
-                  height: 520,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeOutCubic,
+                  width: chatWidth,
+                  height: chatHeight,
                   decoration: BoxDecoration(
                     color: theme.colorScheme.background,
                     borderRadius: BorderRadius.circular(16),
@@ -408,8 +433,8 @@ class _FloatingChatWidgetState extends State<FloatingChatWidget>
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.2),
-                        blurRadius: 24,
+                        color: Colors.black.withValues(alpha: _isMaximized ? 0.25 : 0.2),
+                        blurRadius: _isMaximized ? 32 : 24,
                         spreadRadius: 0,
                         offset: const Offset(0, 8),
                       ),
@@ -500,6 +525,21 @@ class _FloatingChatWidgetState extends State<FloatingChatWidget>
                                 ],
                               ),
                             ),
+                            // Maximize/Minimize button
+                            IconButton(
+                              onPressed: _toggleMaximize,
+                              icon: Icon(
+                                _isMaximized
+                                    ? Icons.close_fullscreen_rounded
+                                    : Icons.open_in_full_rounded,
+                                color: Colors.white,
+                                size: 18,
+                              ),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              tooltip: _isMaximized ? 'Minimize' : 'Maximize',
+                            ),
+                            const SizedBox(width: 8),
                             IconButton(
                               onPressed: _clearChat,
                               icon: const Icon(
@@ -521,6 +561,7 @@ class _FloatingChatWidgetState extends State<FloatingChatWidget>
                               ),
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(),
+                              tooltip: 'Close',
                             ),
                           ],
                         ),
@@ -564,31 +605,32 @@ class _FloatingChatWidgetState extends State<FloatingChatWidget>
             ),
           ),
 
-        // Floating action button
-        Positioned(
-          right: 16,
-          bottom: 16,
-          child: FloatingActionButton(
-            onPressed: _toggleChat,
-            backgroundColor: AppColors.lava600,
-            elevation: 4,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              transitionBuilder: (child, animation) {
-                return ScaleTransition(
-                  scale: animation,
-                  child: child,
-                );
-              },
-              child: Icon(
-                _isExpanded ? Icons.close_rounded : Icons.chat_rounded,
-                key: ValueKey<bool>(_isExpanded),
-                color: Colors.white,
-                size: 26,
+        // Floating action button - hide when maximized
+        if (!_isMaximized)
+          Positioned(
+            right: 16,
+            bottom: 16,
+            child: FloatingActionButton(
+              onPressed: _toggleChat,
+              backgroundColor: AppColors.lava600,
+              elevation: 4,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                transitionBuilder: (child, animation) {
+                  return ScaleTransition(
+                    scale: animation,
+                    child: child,
+                  );
+                },
+                child: Icon(
+                  _isExpanded ? Icons.close_rounded : Icons.chat_rounded,
+                  key: ValueKey<bool>(_isExpanded),
+                  color: Colors.white,
+                  size: 26,
+                ),
               ),
             ),
           ),
-        ),
       ],
     );
   }

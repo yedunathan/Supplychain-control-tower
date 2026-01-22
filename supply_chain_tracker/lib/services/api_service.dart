@@ -35,9 +35,8 @@ class ApiService {
         apiService.getBatches(useCache: false),
         apiService.getProducts(useCache: false),
       ]);
-    } catch (e) {
+    } catch (_) {
       // Silently fail preload, data will load on demand
-      print('Cache preload failed: $e');
     }
   }
 

@@ -1,0 +1,40 @@
+# Databricks Apps Configuration Template
+# Copy this file to deployment/app.yaml and fill in the values
+
+# Application name (must be unique in your workspace)
+name: supply-chain-tracker
+
+# Application description
+description: Real-time supply chain inventory tracking and AI-powered planning
+
+# Entry point for the application
+entrypoint:
+  # Command to start the FastAPI backend
+  command: uvicorn backend.main:app --host 0.0.0.0 --port 8000
+
+# Environment variables (reference secrets or provide values)
+env:
+  - name: DATABRICKS_HOST
+    value: "{{DATABRICKS_HOST}}"
+  - name: DATABRICKS_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: supply-chain-token
+        key: token
+  - name: DATABRICKS_HTTP_PATH
+    value: "{{DATABRICKS_HTTP_PATH}}"
+  - name: DATABRICKS_CATALOG
+    value: "{{DATABRICKS_CATALOG}}"
+  - name: DATABRICKS_SCHEMA
+    value: "{{DATABRICKS_SCHEMA}}"
+  - name: DATABRICKS_CHAT_ENDPOINT
+    value: "{{DATABRICKS_CHAT_ENDPOINT}}"
+  - name: DATABRICKS_CHAT_MODEL
+    value: "{{DATABRICKS_CHAT_MODEL}}"
+
+# Resource requirements (optional)
+resources:
+  # CPU cores (default: 1)
+  cpu: 1
+  # Memory in GB (default: 1)
+  memory: 2

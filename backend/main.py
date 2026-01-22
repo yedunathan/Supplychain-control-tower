@@ -14,7 +14,7 @@ from functools import lru_cache
 import yaml
 import json
 
-from system_prompts import (
+from .system_prompts import (
     build_executive_dashboard_system_prompt,
     build_realtime_snapshot_system_prompt,
     build_shipment_tracking_system_prompt

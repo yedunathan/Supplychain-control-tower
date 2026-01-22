@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Streaming</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        #output {
+            border: 1px solid #ccc;
+            padding: 10px;
+            min-height: 200px;
+            white-space: pre-wrap;
+            background: #f5f5f5;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 10px 5px;
+            cursor: pointer;
+        }
+        .chunk {
+            color: #0066cc;
+            margin: 5px 0;
+        }
+        .error {
+            color: red;
+        }
+    </style>
+</head>
+<body>
+    <h1>Streaming Test</h1>
+
+    <div>
+        <label for="url">API URL:</label><br>
+        <input type="text" id="url" value="https://scctower-3381193768081108.aws.databricksapps.com" style="width: 500px;">
+    </div>
+
+    <div style="margin-top: 20px;">
+        <button onclick="testSimpleStream()">Test Simple Stream (/api/test/stream)</button>
+        <button onclick="testChatStream()">Test Chat Stream (/api/chat/stream)</button>
+        <button onclick="clearOutput()">Clear Output</button>
+    </div>
+
+    <h2>Output:</h2>
+    <div id="output"></div>
+
+    <script>
+        function clearOutput() {
+            document.getElementById('output').innerHTML = '';
+        }
+
+        function addOutput(text, className = '') {
+            const output = document.getElementById('output');
+            const div = document.createElement('div');
+            div.className = className;
+            div.textContent = text;
+            output.appendChild(div);
+        }
+
+        async function testSimpleStream() {
+            clearOutput();
+            const baseUrl = document.getElementById('url').value;
+            addOutput(`[${new Date().toLocaleTimeString()}] Starting simple stream test...`);
+
+            try {
+                const response = await fetch(`${baseUrl}/api/test/stream`);
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+
+                let chunkCount = 0;
+                while (true) {
+                    const {value, done} = await reader.read();
+                    if (done) {
+                        addOutput(`[${new Date().toLocaleTimeString()}] Stream completed. Total chunks: ${chunkCount}`);
+                        break;
+                    }
+
+                    const chunk = decoder.decode(value, {stream: true});
+                    const lines = chunk.split('\n');
+
+                    for (const line of lines) {
+                        if (line.startsWith('data: ')) {
+                            const data = JSON.parse(line.substring(6));
+                            chunkCount++;
+                            addOutput(`[${new Date().toLocaleTimeString()}] Chunk ${chunkCount}: ${JSON.stringify(data)}`, 'chunk');
+                        }
+                    }
+                }
+            } catch (error) {
+                addOutput(`Error: ${error.message}`, 'error');
+            }
+        }
+
+        async function testChatStream() {
+            clearOutput();
+            const baseUrl = document.getElementById('url').value;
+            addOutput(`[${new Date().toLocaleTimeString()}] Starting chat stream test...`);
+
+            try {
+                const response = await fetch(`${baseUrl}/api/chat/stream`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        messages: [
+                            {role: 'user', content: 'Count from 1 to 10, one number at a time.'}
+                        ]
+                    })
+                });
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+
+                let fullText = '';
+                let chunkCount = 0;
+
+                while (true) {
+                    const {value, done} = await reader.read();
+                    if (done) {
+                        addOutput(`[${new Date().toLocaleTimeString()}] Stream completed. Total chunks: ${chunkCount}`);
+                        addOutput(`Full response: ${fullText}`);
+                        break;
+                    }
+
+                    const chunk = decoder.decode(value, {stream: true});
+                    const lines = chunk.split('\n');
+
+                    for (const line of lines) {
+                        if (line.startsWith('data: ')) {
+                            const data = JSON.parse(line.substring(6));
+
+                            if (data.done) {
+                                addOutput(`[${new Date().toLocaleTimeString()}] Stream done signal received`);
+                            } else if (data.error) {
+                                addOutput(`Error from server: ${data.error}`, 'error');
+                            } else if (data.content) {
+                                chunkCount++;
+                                fullText += data.content;
+                                addOutput(`[${new Date().toLocaleTimeString()}] Chunk ${chunkCount}: "${data.content}"`, 'chunk');
+                            }
+                        }
+                    }
+                }
+            } catch (error) {
+                addOutput(`Error: ${error.message}`, 'error');
+            }
+        }
+    </script>
+</body>
+</html>

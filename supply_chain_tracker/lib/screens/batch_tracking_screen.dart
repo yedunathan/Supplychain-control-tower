@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:flutter_map_cancellable_tile_provider/flutter_map_cancellable_tile_provider.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 import 'dart:async';
+import '../utils/web_utils.dart';
 import '../models/batch_event.dart';
 import '../services/api_service.dart';
 import '../theme/colors.dart';
@@ -32,7 +33,6 @@ class _BatchTrackingScreenState extends State<BatchTrackingScreen> {
   // Animation state
   bool _isAnimating = false;
   int _currentAnimationStep = 0;
-  String _currentStatus = '';
   Timer? _animationTimer;
   bool _isMapMaximized = false;
   bool _highlightDelays = false;
@@ -196,7 +196,6 @@ class _BatchTrackingScreenState extends State<BatchTrackingScreen> {
           _routeCoordinates = allRouteCoords;
           _eventsLoading = false;
           _currentAnimationStep = 0;
-          _currentStatus = events.isNotEmpty ? events[0].event : '';
         });
       }
     } catch (e) {
@@ -220,7 +219,6 @@ class _BatchTrackingScreenState extends State<BatchTrackingScreen> {
     setState(() {
       _isAnimating = true;
       _currentAnimationStep = 0;
-      _currentStatus = _events[0].event;
     });
 
     // Animation at 30fps for 5 seconds = 150 frames (faster animation)
@@ -246,7 +244,6 @@ class _BatchTrackingScreenState extends State<BatchTrackingScreen> {
           setState(() {
             _isAnimating = false;
             _currentAnimationStep = totalSteps - 1;
-            _currentStatus = _events.last.event;
           });
         }
         return;
@@ -274,7 +271,6 @@ class _BatchTrackingScreenState extends State<BatchTrackingScreen> {
       if (mounted) {
         setState(() {
           _currentAnimationStep = stepIndex;
-          _currentStatus = _events[closestEventIndex].event;
         });
       }
     });
@@ -295,6 +291,116 @@ class _BatchTrackingScreenState extends State<BatchTrackingScreen> {
     final lat2 = coord2.latitude;
     final lon2 = coord2.longitude;
     return ((lat1 - lat2).abs() + (lon1 - lon2).abs());
+  }
+
+  Future<void> _launchDeltaSharingUrl() async {
+    await openUrl('https://www.databricks.com/product/delta-sharing');
+  }
+
+  Widget _buildDeltaSharingBanner(ShadThemeData theme, bool isDark) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: _launchDeltaSharingUrl,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: isDark
+                  ? [
+                      AppColors.navy800,
+                      AppColors.navy900,
+                    ]
+                  : [
+                      AppColors.oatMedium,
+                      AppColors.oatLight,
+                    ],
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+            ),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isDark
+                  ? AppColors.lava600.withValues(alpha: 0.3)
+                  : AppColors.lava600.withValues(alpha: 0.2),
+              width: 1.5,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.lava600.withValues(alpha: isDark ? 0.15 : 0.1),
+                blurRadius: 12,
+                spreadRadius: 0,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Delta logo/icon
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  gradient: AppColors.sunriseGradient,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(
+                  Icons.share_rounded,
+                  color: Colors.white,
+                  size: 16,
+                ),
+              ),
+              const SizedBox(width: 12),
+              // Text
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Powered by',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w500,
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.6)
+                          : AppColors.navy800.withValues(alpha: 0.6),
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Row(
+                    children: [
+                      ShaderMask(
+                        shaderCallback: (bounds) => const LinearGradient(
+                          colors: [AppColors.lava600, AppColors.lava500],
+                        ).createShader(bounds),
+                        child: const Text(
+                          'Delta Sharing',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Icon(
+                        Icons.open_in_new_rounded,
+                        size: 12,
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.5)
+                            : AppColors.navy800.withValues(alpha: 0.5),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -349,6 +455,7 @@ class _BatchTrackingScreenState extends State<BatchTrackingScreen> {
                     ShadSelect<String>.withSearch(
                       key: ValueKey('product_$_dropdownKey'),
                       minWidth: 180,
+                      initialValue: _selectedProductName,
                       placeholder: const Text('Select product...'),
                       onSearchChanged: (value) =>
                           setState(() => _productSearchValue = value),
@@ -397,6 +504,7 @@ class _BatchTrackingScreenState extends State<BatchTrackingScreen> {
                     ShadSelect<String>.withSearch(
                       key: ValueKey('batch_$_dropdownKey'),
                       minWidth: 180,
+                      initialValue: _selectedBatchId,
                       placeholder: const Text('Select batch...'),
                       enabled: _selectedProductName != null,
                       onSearchChanged: (value) =>
@@ -541,6 +649,9 @@ class _BatchTrackingScreenState extends State<BatchTrackingScreen> {
                   ],
                 ),
               ),
+              const Spacer(),
+              // Delta Sharing Banner
+              _buildDeltaSharingBanner(theme, isDark),
             ],
           ),
           const SizedBox(height: 16),
@@ -600,78 +711,6 @@ class _BatchTrackingScreenState extends State<BatchTrackingScreen> {
                 child: Text(_isAnimating ? 'Stop Tracking' : 'Track History'),
               ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatusDisplay(bool isDark) {
-    return Container(
-      margin: const EdgeInsets.all(16),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            AppColors.sunriseOrange.withValues(alpha: 0.9),
-            AppColors.goldenHarvest.withValues(alpha: 0.8),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.sunriseOrange.withValues(alpha: 0.5),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.3),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.location_on,
-              color: Colors.white,
-              size: 32,
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Current Status',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: 1,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _currentStatus,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const Text(
-            '🚚',
-            style: TextStyle(fontSize: 36),
           ),
         ],
       ),

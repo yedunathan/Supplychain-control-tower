@@ -6,6 +6,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'dart:async';
+import '../utils/web_utils.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import '../theme/colors.dart';
 import '../widgets/border_beam.dart';
@@ -245,6 +246,95 @@ class _PlanningScreenState extends State<PlanningScreen> {
     _addInitialMessage();
   }
 
+  Future<void> _launchAgentBricksUrl() async {
+    await openUrl('https://www.databricks.com/product/artificial-intelligence/agent-bricks?itm_data=product-artificialintelligence-alertbar-agentbricks');
+  }
+
+  Widget _buildAgentBricksBanner(bool isDark) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: _launchAgentBricksUrl,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.15),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.25),
+              width: 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // AI icon
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: const Icon(
+                  Icons.auto_awesome_rounded,
+                  color: Colors.white,
+                  size: 14,
+                ),
+              ),
+              const SizedBox(width: 10),
+              // Text
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Powered by',
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.white.withValues(alpha: 0.7),
+                      letterSpacing: 0.3,
+                    ),
+                  ),
+                  const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Mosaic AI',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                      SizedBox(width: 4),
+                      Text(
+                        'Agent Bricks',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.white,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(width: 6),
+              Icon(
+                Icons.open_in_new_rounded,
+                size: 10,
+                color: Colors.white.withValues(alpha: 0.6),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _handleSubmitted(String text) {
     if (text.trim().isEmpty || _isLoading) return;
 
@@ -270,7 +360,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: isUser ? AppColors.unfiGreen : theme.colorScheme.muted,
+        color: isUser ? AppColors.lava600 : theme.colorScheme.muted,
         borderRadius: BorderRadius.circular(12),
       ),
       child: GptMarkdown(
@@ -301,8 +391,8 @@ class _PlanningScreenState extends State<PlanningScreen> {
             child: BorderBeam(
               duration: 4,
               borderWidth: 2,
-              colorFrom: AppColors.unfiGreen,
-              colorTo: AppColors.sunriseOrange,
+              colorFrom: AppColors.lava600,
+              colorTo: AppColors.lava500,
               staticBorderColor: theme.colorScheme.border,
               borderRadius: BorderRadius.circular(24),
               padding: EdgeInsets.zero,
@@ -343,7 +433,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
                 ? LinearGradient(
                     colors: [Colors.grey.shade400, Colors.grey.shade500],
                   )
-                : AppColors.forestGradient,
+                : AppColors.sunriseGradient,
               borderRadius: BorderRadius.circular(20),
             ),
             child: IconButton(
@@ -394,7 +484,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: AppColors.forestGradient,
+                gradient: AppColors.sunriseGradient,
                 border: Border(
                   bottom: BorderSide(
                     color: Colors.white.withValues(alpha: 0.2),
@@ -462,6 +552,8 @@ class _PlanningScreenState extends State<PlanningScreen> {
                       ],
                     ),
                   ),
+                  _buildAgentBricksBanner(isDark),
+                  const SizedBox(width: 12),
                   IconButton(
                     onPressed: _clearChat,
                     icon: const Icon(
@@ -482,7 +574,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
                 user: _user,
                 theme: DefaultChatTheme(
                   backgroundColor: theme.colorScheme.card,
-                  primaryColor: AppColors.unfiGreen,
+                  primaryColor: AppColors.lava600,
                   secondaryColor: theme.colorScheme.muted,
                   inputBackgroundColor: theme.colorScheme.background,
                   inputTextColor: theme.colorScheme.foreground,

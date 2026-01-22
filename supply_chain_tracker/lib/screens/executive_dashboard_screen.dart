@@ -30,11 +30,9 @@ class _ExecutiveDashboardScreenState extends ConsumerState<ExecutiveDashboardScr
         children: [
           dashboardState.when(
             data: (data) {
-              print('Dashboard data loaded: ${data.keys}');
               return _buildDashboard(context, data);
             },
             loading: () {
-              print('Dashboard loading...');
               return Center(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -53,8 +51,6 @@ class _ExecutiveDashboardScreenState extends ConsumerState<ExecutiveDashboardScr
               );
             },
             error: (error, stack) {
-              print('Dashboard error: $error');
-              print('Stack trace: $stack');
               return Center(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,

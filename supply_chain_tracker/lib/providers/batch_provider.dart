@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 import '../models/batch_event.dart';
-import '../services/api_service.dart';
 import 'inventory_provider.dart';
 
 // Batches list provider

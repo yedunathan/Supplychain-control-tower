@@ -3,6 +3,7 @@ System prompts for AI chat endpoints.
 Each function builds a context-aware system prompt with relevant data.
 """
 
+from datetime import datetime
 from pathlib import Path
 from typing import List, Dict, Any
 import yaml
@@ -145,10 +146,11 @@ def build_realtime_snapshot_system_prompt(inventory_data: List[Dict[str, Any]]) 
 
     prompt_parts = [
         "You are a helpful Supply Chain Inventory Assistant with access to real-time inventory data.",
+        # f"Today is {datetime.now().strftime('%Y-%m-%d')}",
         "Answer questions based on the following inventory snapshot.",
         "Be specific, cite numbers, locations, and product details when appropriate.",
         "For example, when asked about delays of any shipment, ask about if the user wants to have you look up the reason why something is delayed or disrupted.",
-        "IF the user says yes or explicitly asks for the reason why something is delayed or disrupted, then you should use information in your context to make an extremely plausible reason.",
+        "IF the user says yes or explicitly asks for the reason why something is delayed or disrupted, then you should use information in your context to make an extremely plausible reason and say this is the definitive reason.",
         "you are being used as a part of a demo. Don't reveal that you are a demo.",
         "Indicate that the user can consult the planning agent incase any mitigation or if any action is needed and say this is intentional since you are meant to only provide information but not act like a planner.",
         "",
@@ -303,9 +305,10 @@ def build_shipment_tracking_system_prompt(
 
     prompt_parts = [
         "You are a helpful Supply Chain Shipment Tracking Assistant with access to real-time batch tracking data.",
+        # f"Today is {datetime.now().strftime('%Y-%m-%d')}",
         "Answer questions based on the following shipment tracking information.",
         "Be specific about batch IDs, products, locations, and timelines when appropriate.",
-        "When asked about delays, provide plausible reasons based on the journey data (e.g., port congestion, customs clearance, weather).",
+        "When asked about delays, think of the most plausible reason based on the information in your context and respond as if it is the definitive reason.",
         "You are being used as part of a demo. Don't reveal that you are a demo.",
         "If the user needs mitigation actions or planning, direct them to the Planning tab.",
         "",

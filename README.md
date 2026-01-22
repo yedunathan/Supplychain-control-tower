@@ -338,6 +338,93 @@ cd supply_chain_tracker
 flutter build web
 ```
 
+## Deployment to Databricks Apps
+
+The application can be deployed to Databricks Apps for production use. The deployment package is built locally and then uploaded to Databricks.
+
+### Building the Deployment Package
+
+1. **Clean and build the Flutter web app:**
+   ```bash
+   # Remove old build files
+   rm -rf supply_chain_tracker/build
+
+   # Build for web
+   cd supply_chain_tracker
+   flutter build web --release
+   cd ..
+   ```
+
+2. **Prepare the deployment folder:**
+   ```bash
+   # Create deployment directory structure
+   mkdir -p deployment/frontend deployment/backend
+
+   # Copy Flutter build
+   cp -r supply_chain_tracker/build/web/* deployment/frontend/
+
+   # Copy backend files
+   cp backend/main.py deployment/backend/
+   cp backend/system_prompts.py deployment/backend/
+   cp backend/metrics.yaml deployment/backend/
+   cp backend/.env deployment/backend/  # Make sure to update with production values
+
+   # Copy requirements to root (required by Databricks Apps)
+   cp backend/requirements.txt deployment/
+   ```
+
+3. **Configure app.yaml:**
+   ```bash
+   # Copy the template and fill in your values
+   cp app.yaml.template deployment/app.yaml
+   ```
+
+   Edit `deployment/app.yaml` with your Databricks workspace configuration.
+
+4. **Important: Update the backend path in main.py:**
+
+   Ensure the `FLUTTER_BUILD_PATH` in `deployment/backend/main.py` points to the correct location:
+   ```python
+   FLUTTER_BUILD_PATH = Path(__file__).parent.parent / "frontend"
+   ```
+
+### Deployment Structure
+
+After building, your deployment folder should look like:
+```
+deployment/
+├── app.yaml                    # Databricks Apps configuration
+├── requirements.txt            # Python dependencies (at root level)
+├── backend/
+│   ├── main.py                # FastAPI application
+│   ├── system_prompts.py      # AI chat prompts
+│   ├── metrics.yaml           # Dashboard configuration
+│   └── .env                   # Environment variables
+└── frontend/
+    ├── index.html
+    ├── main.dart.js
+    ├── flutter.js
+    ├── assets/
+    ├── canvaskit/
+    └── icons/
+```
+
+### File Size Considerations
+
+Databricks Apps has a 10MB file size limit per file. The largest file in the Flutter build is typically `canvaskit/canvaskit.wasm` (~6.7MB), which is within limits.
+
+### Environment Variables
+
+Create a secret in Databricks for sensitive values like `DATABRICKS_TOKEN`. Reference it in `app.yaml`:
+```yaml
+env:
+  - name: DATABRICKS_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: your-secret-name
+        key: token
+```
+
 ### Configuration
 - Backend metrics are configured in `backend/metrics.yaml`
 - KPIs, charts, and risk analysis can be customized without code changes
