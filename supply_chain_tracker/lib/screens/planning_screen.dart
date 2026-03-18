@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_chat_ui/flutter_chat_ui.dart';
 import 'package:flutter_chat_types/flutter_chat_types.dart' as types;
 import 'package:uuid/uuid.dart';
@@ -34,6 +35,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
     firstName: 'Supply Chain Planning Agent',
   );
   final TextEditingController _textController = TextEditingController();
+  final FocusNode _inputFocusNode = FocusNode();
   bool _isLoading = false;
 
   // Splash animation state
@@ -49,6 +51,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
   bool _batchNotificationDismissed = false;
   bool _showTruckNotification = false;
   bool _truckNotificationDismissed = false;
+  bool _showBatchTable = false;
   Timer? _promoNotificationTimer;
   Timer? _batchNotificationTimer;
   Timer? _truckNotificationTimer;
@@ -172,13 +175,178 @@ class _PlanningScreenState extends State<PlanningScreen> {
   }
 
   void _handleViewBatches() {
-    _dismissBatchNotification();
-    _handleSubmitted('Show me the 50 new batches allocated to today\'s shipments');
+    setState(() {
+      _showBatchTable = !_showBatchTable;
+    });
+  }
+
+  // ignore: unused_element
+  void _showBatchesDialog() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    const batches = [
+      {'batch': 'FF-APP-260116-020', 'harvest_date': '2026-01-16', 'grower': 'FreshHarvest Farms'},
+    ];
+
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: isDark ? AppColors.navy800 : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: Container(
+          width: 620,
+          constraints: const BoxConstraints(maxHeight: 560),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Header
+              Container(
+                padding: const EdgeInsets.fromLTRB(24, 20, 16, 16),
+                decoration: BoxDecoration(
+                  color: AppColors.green600.withValues(alpha: 0.08),
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(16),
+                    topRight: Radius.circular(16),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppColors.green600.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.local_shipping_rounded, color: AppColors.green600, size: 20),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Allocated Batches — Immediate Attention',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                              color: isDark ? Colors.white : AppColors.navy800,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '14 batches prioritized to prevent spoilage',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: isDark ? Colors.white54 : AppColors.navy800.withValues(alpha: 0.5),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: Icon(Icons.close_rounded, size: 20, color: isDark ? Colors.white54 : AppColors.navy800.withValues(alpha: 0.4)),
+                    ),
+                  ],
+                ),
+              ),
+              // Table header
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+                decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: isDark ? Colors.white12 : Colors.black12)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: Text('Batch Number', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: isDark ? Colors.white70 : AppColors.navy800.withValues(alpha: 0.6))),
+                    ),
+                    Expanded(
+                      flex: 2,
+                      child: Text('Harvest Date', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: isDark ? Colors.white70 : AppColors.navy800.withValues(alpha: 0.6))),
+                    ),
+                    Expanded(
+                      flex: 3,
+                      child: Text('Packer / Grower', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: isDark ? Colors.white70 : AppColors.navy800.withValues(alpha: 0.6))),
+                    ),
+                  ],
+                ),
+              ),
+              // Table rows
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: batches.length,
+                  itemBuilder: (context, index) {
+                    final b = batches[index];
+                    final isEven = index % 2 == 0;
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+                      color: isEven
+                          ? (isDark ? Colors.white.withValues(alpha: 0.03) : AppColors.oatLight)
+                          : Colors.transparent,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: Text(
+                              b['batch']!,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: isDark ? Colors.white : AppColors.navy800,
+                                fontFamily: 'monospace',
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            flex: 2,
+                            child: Text(
+                              b['harvest_date']!,
+                              style: TextStyle(fontSize: 13, color: isDark ? Colors.white70 : AppColors.navy800),
+                            ),
+                          ),
+                          Expanded(
+                            flex: 3,
+                            child: Text(
+                              b['grower']!,
+                              style: TextStyle(fontSize: 13, color: isDark ? Colors.white70 : AppColors.navy800),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+              // Footer
+              Container(
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: isDark ? Colors.white12 : Colors.black12)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.info_outline_rounded, size: 14, color: AppColors.green600),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Source: packer_shipment_certificate_silver • Freshness: Immediate Attention',
+                      style: TextStyle(fontSize: 11, color: isDark ? Colors.white38 : AppColors.navy800.withValues(alpha: 0.4)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   void dispose() {
     _textController.dispose();
+    _inputFocusNode.dispose();
     _promoNotificationTimer?.cancel();
     _batchNotificationTimer?.cancel();
     _truckNotificationTimer?.cancel();
@@ -472,11 +640,13 @@ class _PlanningScreenState extends State<PlanningScreen> {
         color: isUser ? AppColors.lava600 : theme.colorScheme.muted,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: GptMarkdown(
-        message.text,
-        style: TextStyle(
-          color: isUser ? Colors.white : theme.colorScheme.foreground,
-          fontSize: 15,
+      child: SelectionArea(
+        child: GptMarkdown(
+          message.text,
+          style: TextStyle(
+            color: isUser ? Colors.white : theme.colorScheme.foreground,
+            fontSize: 15,
+          ),
         ),
       ),
     );
@@ -510,27 +680,38 @@ class _PlanningScreenState extends State<PlanningScreen> {
                   color: theme.colorScheme.background,
                   borderRadius: BorderRadius.circular(24),
                 ),
-                child: TextField(
-                  controller: _textController,
-                  enabled: !_isLoading,
-                  style: TextStyle(
-                    color: theme.colorScheme.foreground,
-                    fontSize: 15,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: _isLoading ? 'Waiting for response...' : 'Message',
-                    hintStyle: TextStyle(
-                      color: theme.colorScheme.mutedForeground,
+                child: KeyboardListener(
+                  focusNode: _inputFocusNode,
+                  onKeyEvent: (event) {
+                    if (event is KeyDownEvent &&
+                        event.logicalKey == LogicalKeyboardKey.enter &&
+                        !HardwareKeyboard.instance.isShiftPressed) {
+                      if (!_isLoading && _textController.text.trim().isNotEmpty) {
+                        _handleSubmitted(_textController.text);
+                      }
+                    }
+                  },
+                  child: TextField(
+                    controller: _textController,
+                    enabled: !_isLoading,
+                    style: TextStyle(
+                      color: theme.colorScheme.foreground,
+                      fontSize: 15,
                     ),
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 14,
+                    decoration: InputDecoration(
+                      hintText: _isLoading ? 'Waiting for response...' : 'Message',
+                      hintStyle: TextStyle(
+                        color: theme.colorScheme.mutedForeground,
+                      ),
+                      border: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 14,
+                      ),
                     ),
+                    maxLines: null,
+                    textCapitalization: TextCapitalization.sentences,
                   ),
-                  maxLines: null,
-                  textCapitalization: TextCapitalization.sentences,
-                  onSubmitted: _handleSubmitted,
                 ),
               ),
             ),
@@ -722,7 +903,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
     return Material(
       color: Colors.transparent,
       child: Container(
-        width: 340,
+        width: 380,
         decoration: BoxDecoration(
           color: isDark ? AppColors.navy800 : Colors.white,
           borderRadius: BorderRadius.circular(14),
@@ -1062,11 +1243,27 @@ class _PlanningScreenState extends State<PlanningScreen> {
     );
   }
 
+  static const _immediateAttentionBatches = [
+    {'batch': 'FF-APP-260116-020', 'date': '2026-01-16', 'grower': 'FreshHarvest Farms'},
+    {'batch': 'PFG-CAR-260116-008', 'date': '2026-01-16', 'grower': 'Prairie Fresh Growers'},
+    {'batch': 'OBO-TOM-260117-003', 'date': '2026-01-17', 'grower': 'Ocean Breeze Organics'},
+    {'batch': 'PFG-LET-260117-043', 'date': '2026-01-17', 'grower': 'Prairie Fresh Growers'},
+    {'batch': 'DFF-BLU-260117-007', 'date': '2026-01-17', 'grower': 'Desert Fresh Farms'},
+    {'batch': 'PPP-APP-260117-023', 'date': '2026-01-17', 'grower': 'Prime Produce Partners'},
+    {'batch': 'FF-CAR-260117-034', 'date': '2026-01-17', 'grower': 'FreshHarvest Farms'},
+    {'batch': 'SOG-APP-260118-015', 'date': '2026-01-18', 'grower': 'Sunrise Organic Growers'},
+    {'batch': 'GFA-STR-260118-027', 'date': '2026-01-18', 'grower': 'Golden Fields Agriculture'},
+    {'batch': 'PFG-CAR-260118-005', 'date': '2026-01-18', 'grower': 'Prairie Fresh Growers'},
+    {'batch': 'SOG-AVO-260118-001', 'date': '2026-01-18', 'grower': 'Sunrise Organic Growers'},
+    {'batch': 'MVO-BLU-260118-048', 'date': '2026-01-18', 'grower': 'Mountain View Organics'},
+    {'batch': 'SHC-AVO-260118-016', 'date': '2026-01-18', 'grower': 'Sunshine Harvest Co.'},
+    {'batch': 'OBO-APP-260118-012', 'date': '2026-01-18', 'grower': 'Ocean Breeze Organics'},
+  ];
+
   Widget _buildBatchNotificationCard(ShadThemeData theme, bool isDark) {
     return Material(
       color: Colors.transparent,
       child: Container(
-        width: 340,
         decoration: BoxDecoration(
           color: isDark ? AppColors.navy800 : Colors.white,
           borderRadius: BorderRadius.circular(14),
@@ -1156,17 +1353,17 @@ class _PlanningScreenState extends State<PlanningScreen> {
                       text: 'I have allocated ',
                     ),
                     TextSpan(
-                      text: '50 new batches',
+                      text: '14 new batches',
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         color: isDark ? Colors.white : AppColors.navy800,
                       ),
                     ),
                     const TextSpan(
-                      text: ' to today\'s shipments which will save us ',
+                      text: ' to todays shipments which will save us ',
                     ),
                     TextSpan(
-                      text: '\$50k in spoilage',
+                      text: '\$50K in spoilage',
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         color: AppColors.green600,
@@ -1178,13 +1375,13 @@ class _PlanningScreenState extends State<PlanningScreen> {
             ),
             // Action button
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+              padding: EdgeInsets.fromLTRB(16, 4, 16, _showBatchTable ? 8 : 14),
               child: SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: _handleViewBatches,
-                  icon: const Icon(Icons.visibility_rounded, size: 16),
-                  label: const Text('View Batches'),
+                  icon: Icon(_showBatchTable ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 16),
+                  label: Text(_showBatchTable ? 'Hide Batches' : 'View Batches'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.green600,
                     foregroundColor: Colors.white,
@@ -1200,6 +1397,101 @@ class _PlanningScreenState extends State<PlanningScreen> {
                 ),
               ),
             ),
+            // Inline batch table
+            if (_showBatchTable) ...[
+              Divider(height: 1, color: isDark ? Colors.white12 : Colors.black12),
+              // Table header
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                color: isDark ? Colors.white.withValues(alpha: 0.04) : AppColors.oatMedium,
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: Text('Batch #', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: isDark ? Colors.white60 : AppColors.navy800.withValues(alpha: 0.5))),
+                    ),
+                    Expanded(
+                      flex: 2,
+                      child: Text('Harvest Date', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: isDark ? Colors.white60 : AppColors.navy800.withValues(alpha: 0.5))),
+                    ),
+                    Expanded(
+                      flex: 3,
+                      child: Text('Packer / Grower', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11, color: isDark ? Colors.white60 : AppColors.navy800.withValues(alpha: 0.5))),
+                    ),
+                  ],
+                ),
+              ),
+              // Table rows
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 340),
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  padding: EdgeInsets.zero,
+                  itemCount: _immediateAttentionBatches.length,
+                  itemBuilder: (context, index) {
+                    final b = _immediateAttentionBatches[index];
+                    final isEven = index % 2 == 0;
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+                      color: isEven
+                          ? (isDark ? Colors.white.withValues(alpha: 0.02) : AppColors.oatLight)
+                          : Colors.transparent,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: Text(
+                              b['batch']!,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: isDark ? Colors.white : AppColors.navy800,
+                                fontFamily: 'monospace',
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            flex: 2,
+                            child: Text(
+                              b['date']!,
+                              style: TextStyle(fontSize: 11, color: isDark ? Colors.white70 : AppColors.navy800),
+                            ),
+                          ),
+                          Expanded(
+                            flex: 3,
+                            child: Text(
+                              b['grower']!,
+                              style: TextStyle(fontSize: 11, color: isDark ? Colors.white70 : AppColors.navy800),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+              // Footer
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: isDark ? Colors.white12 : Colors.black12)),
+                  borderRadius: const BorderRadius.only(
+                    bottomLeft: Radius.circular(13),
+                    bottomRight: Radius.circular(13),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.info_outline_rounded, size: 12, color: AppColors.green600),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Freshness: Immediate Attention • 14 batches',
+                      style: TextStyle(fontSize: 10, color: isDark ? Colors.white38 : AppColors.navy800.withValues(alpha: 0.4)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -1211,15 +1503,89 @@ class _PlanningScreenState extends State<PlanningScreen> {
     final theme = ShadTheme.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    final hasAnyNotification = _showTruckNotification || _showPromoNotification || _showBatchNotification;
+
     return Scaffold(
       backgroundColor: theme.colorScheme.background,
       body: Stack(
         children: [
-          // Main chat content
+          // Main layout: chat + notification panel side by side
           AnimatedOpacity(
             opacity: _showSplash ? 0.0 : 1.0,
             duration: const Duration(milliseconds: 500),
-            child: _buildChatContent(theme, isDark),
+            child: Row(
+              children: [
+                // Chat content takes remaining space
+                Expanded(
+                  child: _buildChatContent(theme, isDark),
+                ),
+                // Notification panel on the right
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 400),
+                  curve: Curves.easeOutCubic,
+                  width: hasAnyNotification ? (_showBatchTable ? 520 : 380) : 0,
+                  child: hasAnyNotification
+                    ? SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(0, 24, 24, 24),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            // Batch notification (appears after 20s)
+                            AnimatedSlide(
+                              duration: const Duration(milliseconds: 400),
+                              curve: Curves.easeOutCubic,
+                              offset: _showBatchNotification ? Offset.zero : const Offset(1.2, 0),
+                              child: AnimatedOpacity(
+                                duration: const Duration(milliseconds: 300),
+                                opacity: _showBatchNotification ? 1.0 : 0.0,
+                                child: _showBatchNotification
+                                    ? Padding(
+                                        padding: const EdgeInsets.only(bottom: 12),
+                                        child: _buildBatchNotificationCard(theme, isDark),
+                                      )
+                                    : const SizedBox.shrink(),
+                              ),
+                            ),
+                            // Promo notification (appears after chat window)
+                            AnimatedSlide(
+                              duration: const Duration(milliseconds: 400),
+                              curve: Curves.easeOutCubic,
+                              offset: _showPromoNotification ? Offset.zero : const Offset(1.2, 0),
+                              child: AnimatedOpacity(
+                                duration: const Duration(milliseconds: 300),
+                                opacity: _showPromoNotification ? 1.0 : 0.0,
+                                child: _showPromoNotification
+                                    ? Padding(
+                                        padding: const EdgeInsets.only(bottom: 12),
+                                        child: _buildPromoNotificationCard(theme, isDark),
+                                      )
+                                    : const SizedBox.shrink(),
+                              ),
+                            ),
+                            // Truck notification (appears after 35s)
+                            AnimatedSlide(
+                              duration: const Duration(milliseconds: 400),
+                              curve: Curves.easeOutCubic,
+                              offset: _showTruckNotification ? Offset.zero : const Offset(1.2, 0),
+                              child: AnimatedOpacity(
+                                duration: const Duration(milliseconds: 300),
+                                opacity: _showTruckNotification ? 1.0 : 0.0,
+                                child: _showTruckNotification
+                                    ? Padding(
+                                        padding: const EdgeInsets.only(bottom: 12),
+                                        child: _buildTruckNotificationCard(theme, isDark),
+                                      )
+                                    : const SizedBox.shrink(),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+                ),
+              ],
+            ),
           ),
           // Gemini splash overlay
           if (_showSplash)
@@ -1232,62 +1598,6 @@ class _PlanningScreenState extends State<PlanningScreen> {
                 secondaryColor: AppColors.lava600,
               ),
             ),
-          // Notification stack — positioned bottom-right, column layout prevents overlap
-          Positioned(
-            bottom: 100,
-            right: 32,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                // Truck notification (appears after 35s)
-                AnimatedSlide(
-                  duration: const Duration(milliseconds: 400),
-                  curve: Curves.easeOutCubic,
-                  offset: _showTruckNotification ? Offset.zero : const Offset(1.2, 0),
-                  child: AnimatedOpacity(
-                    duration: const Duration(milliseconds: 300),
-                    opacity: _showTruckNotification ? 1.0 : 0.0,
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _showTruckNotification
-                          ? _buildTruckNotificationCard(theme, isDark)
-                          : const SizedBox.shrink(),
-                    ),
-                  ),
-                ),
-                // Promo notification (appears after chat window)
-                AnimatedSlide(
-                  duration: const Duration(milliseconds: 400),
-                  curve: Curves.easeOutCubic,
-                  offset: _showPromoNotification ? Offset.zero : const Offset(1.2, 0),
-                  child: AnimatedOpacity(
-                    duration: const Duration(milliseconds: 300),
-                    opacity: _showPromoNotification ? 1.0 : 0.0,
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _showPromoNotification
-                          ? _buildPromoNotificationCard(theme, isDark)
-                          : const SizedBox.shrink(),
-                    ),
-                  ),
-                ),
-                // Batch notification (appears after 20s)
-                AnimatedSlide(
-                  duration: const Duration(milliseconds: 400),
-                  curve: Curves.easeOutCubic,
-                  offset: _showBatchNotification ? Offset.zero : const Offset(1.2, 0),
-                  child: AnimatedOpacity(
-                    duration: const Duration(milliseconds: 300),
-                    opacity: _showBatchNotification ? 1.0 : 0.0,
-                    child: _showBatchNotification
-                        ? _buildBatchNotificationCard(theme, isDark)
-                        : const SizedBox.shrink(),
-                  ),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );
