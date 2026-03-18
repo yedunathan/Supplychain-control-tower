@@ -17,7 +17,7 @@ class InventoryScreen extends ConsumerStatefulWidget {
   ConsumerState<InventoryScreen> createState() => _InventoryScreenState();
 }
 
-class _InventoryScreenState extends ConsumerState<InventoryScreen> {
+class _InventoryScreenState extends ConsumerState<InventoryScreen> with SingleTickerProviderStateMixin {
   final ApiService _apiService = ApiService();
   List<InventoryItem> _allInventory = [];
   List<InventoryItem> _filteredInventory = [];
@@ -30,6 +30,10 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   bool _isMapMaximized = false;
   bool _highlightDelays = false;
   bool _onlyShowDelays = false;
+
+  // Maintenance pulse animation
+  late AnimationController _pulseController;
+  late Animation<double> _pulseAnimation;
 
   // Status colors matching Streamlit
   final Map<String, Color> _statusColors = {
@@ -46,7 +50,20 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   @override
   void initState() {
     super.initState();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1500),
+    )..repeat(reverse: true);
+    _pulseAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
+    );
     _loadData();
+  }
+
+  @override
+  void dispose() {
+    _pulseController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadData() async {
@@ -135,6 +152,96 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
 
   Color _getStatusColor(String status) {
     return _statusColors[status] ?? const Color(0xFF95a5a6);
+  }
+
+  /// Build a pulsing maintenance-advised marker with wrench icon and persistent label
+  Widget _buildMaintenanceMarker(Color statusColor) {
+    return AnimatedBuilder(
+      animation: _pulseAnimation,
+      builder: (context, child) {
+        final t = _pulseAnimation.value; // 0.0 → 1.0
+
+        return SizedBox(
+          width: 80,
+          height: 50,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              // Outermost expanding ring (fades out as it grows)
+              Transform.scale(
+                scale: 1.0 + (t * 1.2),
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: AppColors.yellow600.withValues(alpha: 0.6 * (1.0 - t)),
+                      width: 3,
+                    ),
+                  ),
+                ),
+              ),
+              // Middle expanding ring (offset timing)
+              Transform.scale(
+                scale: 0.8 + (t * 0.8),
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppColors.yellow600.withValues(alpha: 0.15 * (1.0 - t)),
+                    border: Border.all(
+                      color: AppColors.yellow600.withValues(alpha: 0.4 * (1.0 - t)),
+                      width: 2,
+                    ),
+                  ),
+                ),
+              ),
+              // Main marker with scale bounce
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Transform.scale(
+                    scale: 1.0 + (t * 0.15), // gentle bounce 1.0→1.15
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: statusColor,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: AppColors.yellow600,
+                          width: 3.5,
+                        ),
+                        boxShadow: [
+                          // Strong pulsing yellow glow
+                          BoxShadow(
+                            color: AppColors.yellow600.withValues(alpha: 0.3 + (0.5 * t)),
+                            blurRadius: 10 + (20 * t),
+                            spreadRadius: 2 + (8 * t),
+                          ),
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.3),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.build_rounded,
+                        color: Colors.white,
+                        size: 18,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   /// Build a highlighted marker for delayed shipments with warning icon
@@ -696,6 +803,9 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
       locationGroups.putIfAbsent(key, () => []).add(item);
     }
 
+    // Find the first "In Transit to DC" location for maintenance alert
+    bool maintenanceMarkerPlaced = false;
+
     return FlutterMap(
       options: MapOptions(
         initialCenter: LatLng(centerLat, centerLon),
@@ -731,7 +841,6 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
             final itemsWithETA = items.where((item) => item.expectedArrivalTime.isNotEmpty).toList();
             String? etaInfo;
             if (itemsWithETA.isNotEmpty) {
-              // Show the earliest ETA if multiple items have ETA
               final etas = itemsWithETA.map((item) => item.expectedArrivalTime).toList();
               etas.sort();
               etaInfo = 'ETA: ${etas.first}';
@@ -747,6 +856,10 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                 ? productNames.join(', ')
                 : '${productNames.take(2).join(', ')} +${productNames.length - 2} more';
 
+            // Flag first "In Transit to DC" as maintenance-advised
+            final bool isMaintenanceMarker = !maintenanceMarkerPlaced && dominantStatus == 'In Transit to DC';
+            if (isMaintenanceMarker) maintenanceMarkerPlaced = true;
+
             // Build tooltip message
             String tooltipMessage = '$location\n$productsDisplay\n$totalShipments shipments\n$totalQty units\n$dominantStatus';
             if (etaInfo != null) {
@@ -755,16 +868,20 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
             if (hasDelayedItems) {
               tooltipMessage += '\n⚠️ $delayedItemCount delayed';
             }
+            if (isMaintenanceMarker) {
+              tooltipMessage += '\n🔧 Maintenance advised — refrigeration check';
+            }
 
-            // Determine marker appearance based on delay status
+            // Determine marker appearance
             final bool showDelayHighlight = _highlightDelays && hasDelayedItems;
             final statusColor = _getStatusColor(dominantStatus);
-            final markerSize = showDelayHighlight ? 28.0 : 20.0;
+            final markerSize = isMaintenanceMarker ? 80.0 : (showDelayHighlight ? 28.0 : 20.0);
+            final markerHeight = isMaintenanceMarker ? 50.0 : markerSize;
 
             return Marker(
               point: LatLng(firstItem.latitude, firstItem.longitude),
               width: markerSize,
-              height: markerSize,
+              height: markerHeight,
               child: Tooltip(
                 message: tooltipMessage,
                 decoration: BoxDecoration(
@@ -776,27 +893,29 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                   fontSize: 12,
                   height: 1.4,
                 ),
-                child: showDelayHighlight
-                    ? _buildDelayedMarker(markerSize, statusColor)
-                    : Container(
-                        width: 16,
-                        height: 16,
-                        decoration: BoxDecoration(
-                          color: statusColor.withValues(alpha: 0.8),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: statusColor,
-                            width: 2,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.3),
-                              blurRadius: 4,
-                              offset: const Offset(0, 2),
+                child: isMaintenanceMarker
+                    ? _buildMaintenanceMarker(statusColor)
+                    : showDelayHighlight
+                        ? _buildDelayedMarker(markerSize, statusColor)
+                        : Container(
+                            width: 16,
+                            height: 16,
+                            decoration: BoxDecoration(
+                              color: statusColor.withValues(alpha: 0.8),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: statusColor,
+                                width: 2,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.3),
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      ),
+                          ),
               ),
             );
           }).toList(),
@@ -825,26 +944,50 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
           Wrap(
             spacing: 8,
             runSpacing: 8,
-            children: uniqueStatuses.map((status) {
-              return Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
+            children: [
+              ...uniqueStatuses.map((status) {
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _getStatusColor(status),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    status,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                );
+              }),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
-                  color: _getStatusColor(status),
+                  color: AppColors.yellow600,
                   borderRadius: BorderRadius.circular(4),
                 ),
-                child: Text(
-                  status,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.build_rounded, color: Colors.black, size: 12),
+                    SizedBox(width: 4),
+                    Text(
+                      'Maintenance Advised',
+                      style: TextStyle(
+                        color: Colors.black,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ),
-              );
-            }).toList(),
+              ),
+            ],
           ),
         ],
       ),
